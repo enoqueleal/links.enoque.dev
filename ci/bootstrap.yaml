@@ -88,6 +88,11 @@ Resources:
           PolicyDocument:
             Version: "2012-10-17"
             Statement:
+              # O CloudFormation expande o template SAM com a identidade desta role (não a do GitHub)
+              - Sid: TransformDoSam
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub "arn:aws:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31"
               - Sid: BucketDoSite
                 Effect: Allow
                 Action: s3:*
