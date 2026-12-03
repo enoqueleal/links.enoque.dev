@@ -134,6 +134,15 @@
         // keepalive: o envio continua mesmo se a pessoa sair da página; não bloqueia nada
         try { fetch("api/e?" + q, { keepalive: true, credentials: "omit", cache: "no-store" }).catch(() => {}); } catch {}
       }
+      // Conta clique esquerdo/toque/Enter (click) e botão do meio (auxclick, que não dispara click). Ignora o direito.
+      const onOpen = (a, fn) => {
+        a.addEventListener("click", fn);
+        a.addEventListener("auxclick", (e) => { if (e.button === 1) fn(); });
+      };
+      // Página pré-carregada pelo navegador (prerender) só conta quando a pessoa realmente abre
+      const whenShown = (fn) => document.prerendering
+        ? document.addEventListener("prerenderingchange", fn, { once: true })
+        : fn();
       function initGA(id) {
         if (!id || isPreview || window.gtag) return;
         const s = el("script", { async: true, src: "https://www.googletagmanager.com/gtag/js?id=" + encodeURIComponent(id) });
@@ -162,7 +171,7 @@
         $("links").replaceChildren();
         (c.links || []).forEach((l, i) => {
           const a = el("a", { className: "link" + (l.featured ? " featured" : ""), href: l.url, target: "_blank", rel: "noopener noreferrer" });
-          a.addEventListener("click", () => {
+          onOpen(a, () => {
             track("link_click", { link_title: l.title, link_url: l.url, link_position: i + 1, link_type: "button", transport_type: "beacon" });
             if (l.id) hit({ t: "c", l: l.id });
           });
@@ -174,7 +183,7 @@
         (c.socials || []).forEach((s) => {
           const a = el("a", { href: s.url, target: "_blank", rel: "noopener noreferrer", title: s.label, ariaLabel: s.label });
           a.append(iconEl("", s.icon));
-          a.addEventListener("click", () => {
+          onOpen(a, () => {
             track("link_click", { link_title: s.label, link_url: s.url, link_type: "social", transport_type: "beacon" });
             if (s.id) hit({ t: "c", l: s.id });
           });
@@ -197,7 +206,7 @@
           .then((c) => {
             metricsOn = c.metricsEnabled === true;
             render(c); initGA(c.gaMeasurementId);
-            hit({ t: "v" });
+            whenShown(() => hit({ t: "v" }));
           })
           .catch(() => document.body.append(el("p", { className: "error" }, "Não foi possível carregar os links. Tente novamente.")));
       }
