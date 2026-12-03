@@ -126,7 +126,8 @@ jobs:
         run: |
           out() { aws cloudformation describe-stacks --stack-name "$STACK" --region "$AWS_REGION" \
             --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
-          SITE="$(out SiteUrl)"; API="$(out AdminApiUrl)"; API="${API%/}"
+          # Testa pelo domínio do CloudFront: o domínio próprio só responde depois do CNAME no Cloudflare
+          SITE="https://$(out CloudFrontDomain)"; PUBLIC="$(out SiteUrl)"; API="$(out AdminApiUrl)"; API="${API%/}"
           UA="Mozilla/5.0 (smoke-test do deploy; Macintosh)"
           check() { got="$(curl -s -o /dev/null -w '%{http_code}' -A "$UA" "${@:3}" "$2")"; echo "$2 → $got (esperado $1)"; [[ "$got" =~ ^($1)$ ]]; }
           check 200 "$SITE/"
@@ -137,4 +138,8 @@ jobs:
           check 401 "$API/ping"
           check 200 "$API/ping" -H "authorization: Bearer $ADMIN_TOKEN"
           curl -fs "$SITE/admin/api-config.js" | grep -q 'lambda-url' || { echo "::error::admin/api-config.js sem a URL da API"; exit 1; }
-          echo "### ✅ Publicado em $SITE" >> "$GITHUB_STEP_SUMMARY"
+          echo "### ✅ Publicado em $PUBLIC" >> "$GITHUB_STEP_SUMMARY"
+          if [ "$PUBLIC" != "$SITE" ]; then
+            if [ "$(curl -s -o /dev/null -w '%{http_code}' -A "$UA" "$PUBLIC/")" = 200 ]; then echo "Domínio próprio respondendo: $PUBLIC" >> "$GITHUB_STEP_SUMMARY"
+            else echo "::warning::$PUBLIC ainda não responde: crie o CNAME ${PUBLIC#https://} -> ${SITE#https://} (Cloudflare: DNS only)"; fi
+          fi
