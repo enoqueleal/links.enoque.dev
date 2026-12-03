@@ -52,7 +52,7 @@ Se mudar rotas ou regras nas Lambdas, **espelhe no dev-server.mjs**.
 - Agrupar eventos no navegador para enviar 1x/dia **não funciona**: cada visitante tem o próprio navegador e a visita dura segundos.
 - Google Analytics 4 continua opcional (`gaMeasurementId`), em paralelo às métricas próprias. Usa cookies: se for ligado, avaliar aviso de privacidade (LGPD).
 - Domínio próprio: DNS no Cloudflare (CNAME em DNS only) e certificado ACM **curinga** `*.enoque.dev` em us-east-1, pedido fora da stack e compartilhado entre os subdomínios.
-- Licença MIT. README é vitrine do projeto + passo a passo de como publicar.
+- Licença MIT. README curto (vitrine + como rodar); detalhes em `docs/`: `deploy.md` (AWS, domínio, GitHub Actions), `operacao.md` (dia a dia, métricas, GA, problemas) e `arquitetura.md` (arquitetura, segurança, estrutura). Manter o README enxuto.
 
 ## Modelo de dados das métricas (DynamoDB, tabela única)
 - `pk="s"`, `sk="<YYYY-MM-DD>#total"`: views, uniqueViews, clicks, uniqueClicks

@@ -8,7 +8,7 @@ Description: >
 Parameters:
   # O token OIDC do repositório é customizado para identificar o repo pelo ID numérico (não muda se o repositório for
   # renomeado ou transferido). Sem essa customização no GitHub, o sub continua "repo:dono/nome:..." e a role recusa.
-  # Ver README → Deploy pelo GitHub Actions.
+  # Ver docs/deploy.md → Deploy pelo GitHub Actions.
   GitHubRepositoryId:
     Type: String
     AllowedPattern: "^[0-9]+$"
