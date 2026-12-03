@@ -1,0 +1,15 @@
+# dados locais do dev-server, token de admin e backups
+.local/
+# notas privadas do Claude Code (conta AWS, ARNs, caminhos locais)
+CLAUDE.local.md
+.claude/settings.local.json
+
+.aws-sam/
+node_modules/
+.env
+.env.*
+*.log
+
+.DS_Store
+.idea/
+.vscode/

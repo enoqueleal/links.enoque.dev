@@ -1,0 +1,105 @@
+{
+  "name": "enoque.dev",
+  "bio": "Instrutor Autorizado AWS (AAI), professor de graduação no Senac e Alura Star ✨",
+  "avatar": "assets/avatar.jpg",
+  "theme": "dark",
+  "accent": "#ff9900",
+  "gaMeasurementId": "",
+  "metricsEnabled": false,
+  "links": [
+    {
+      "id": "alura15x",
+      "title": "Inscreva-se na Alura e ganhe 15% de desconto",
+      "url": "https://tidd.ly/4nFIShJ",
+      "icon": "alura",
+      "featured": true
+    },
+    {
+      "id": "youtube1",
+      "title": "YouTube",
+      "url": "https://youtube.com/@enoque-dev",
+      "icon": "youtube",
+      "featured": false
+    },
+    {
+      "id": "insta001",
+      "title": "Instagram",
+      "url": "https://instagram.com/enoque.dev",
+      "icon": "instagram",
+      "featured": false
+    },
+    {
+      "id": "tiktok01",
+      "title": "TikTok",
+      "url": "https://tiktok.com/@enoque.dev",
+      "icon": "tiktok",
+      "featured": false
+    },
+    {
+      "id": "linkdin1",
+      "title": "LinkedIn",
+      "url": "https://linkedin.com/in/enoqueleal/",
+      "icon": "linkedin",
+      "featured": false
+    },
+    {
+      "id": "xtwitt01",
+      "title": "X (Twitter)",
+      "url": "https://x.com/enoquefsleal",
+      "icon": "x",
+      "featured": false
+    },
+    {
+      "id": "devto001",
+      "title": "dev.to",
+      "url": "https://dev.to/enoqueleal",
+      "icon": "devto",
+      "featured": false
+    },
+    {
+      "id": "site0001",
+      "title": "Site",
+      "url": "https://enoque.dev",
+      "icon": "web",
+      "featured": false
+    }
+  ],
+  "socials": [
+    {
+      "id": "syoutube",
+      "label": "YouTube",
+      "url": "https://youtube.com/@enoque-dev",
+      "icon": "youtube"
+    },
+    {
+      "id": "sinstagr",
+      "label": "Instagram",
+      "url": "https://instagram.com/enoque.dev",
+      "icon": "instagram"
+    },
+    {
+      "id": "stiktok1",
+      "label": "TikTok",
+      "url": "https://tiktok.com/@enoque.dev",
+      "icon": "tiktok"
+    },
+    {
+      "id": "slinkdin",
+      "label": "LinkedIn",
+      "url": "https://linkedin.com/in/enoqueleal/",
+      "icon": "linkedin"
+    },
+    {
+      "id": "sxtwitt1",
+      "label": "X",
+      "url": "https://x.com/enoquefsleal",
+      "icon": "x"
+    },
+    {
+      "id": "sdevto01",
+      "label": "dev.to",
+      "url": "https://dev.to/enoqueleal",
+      "icon": "devto"
+    }
+  ]
+}

@@ -1,0 +1,140 @@
+# CI/CD da página de links.
+#   Pull request e push → "Checagens" (sem acesso à AWS).
+#   Push na main (ou execução manual na main) → "Deploy" via OIDC + teste de fumaça na URL publicada.
+#
+# Configuração no GitHub (Settings → Secrets and variables → Actions):
+#   Secret   ADMIN_TOKEN    token do admin (a Lambda guarda só o SHA-256)
+#   Variable AWS_ROLE_ARN   saída AwsRoleArn  do ci/bootstrap.yaml
+#   Variable CFN_ROLE_ARN   saída CfnRoleArn  do ci/bootstrap.yaml
+#   Variable SAM_BUCKET     saída SamBucket   do ci/bootstrap.yaml
+#   Variable APP_DOMAIN           (opcional) links.enoque.dev
+#   Variable APP_CERTIFICATE_ARN  (opcional) certificado ACM em us-east-1 (curinga *.enoque.dev)
+name: Deploy
+
+on:
+  push:
+    branches: [main]
+  pull_request:
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+env:
+  AWS_REGION: sa-east-1
+  STACK: enoque-dev-links
+
+jobs:
+  check:
+    name: Checagens
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    steps:
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: aws-actions/setup-sam@v3
+        with:
+          use-installer: true
+
+      - name: Sintaxe do JavaScript
+        run: for f in lambda/*.mjs track/*.mjs dev-server.mjs; do node --check "$f"; done
+
+      - name: Template SAM (cfn-lint)
+        run: sam validate --lint --region "$AWS_REGION"
+
+      - name: Teste de fumaça no dev-server
+        env:
+          ADMIN_TOKEN: ci-token-local
+        run: |
+          node dev-server.mjs > /tmp/dev.log 2>&1 &
+          for i in $(seq 1 20); do curl -fs -o /dev/null http://localhost:3000/ && break; sleep 0.5; done
+          check() { got="$(curl -s -o /dev/null -w '%{http_code}' "${@:3}" "http://localhost:3000$2")"; echo "$2 → $got (esperado $1)"; [ "$got" = "$1" ]; }
+          check 200 /
+          check 200 /admin/
+          check 301 /admin
+          check 200 /data/links.json
+          check 204 "/api/e?t=v"
+          check 401 /__admin/ping
+          check 200 /__admin/ping -H "authorization: Bearer $ADMIN_TOKEN"
+
+  deploy:
+    name: Deploy
+    needs: check
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+    runs-on: ubuntu-latest
+    timeout-minutes: 45 # criar a distribuição do CloudFront pela 1ª vez pode levar ~15 min
+    concurrency:
+      group: deploy-${{ github.ref }}
+      cancel-in-progress: false # nunca interromper um deploy do CloudFormation no meio
+    permissions:
+      contents: read
+      id-token: write # OIDC: sem chaves de acesso guardadas no GitHub
+    steps:
+      - name: Conferir configuração
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          AWS_ROLE_ARN: ${{ vars.AWS_ROLE_ARN }}
+          CFN_ROLE_ARN: ${{ vars.CFN_ROLE_ARN }}
+          SAM_BUCKET: ${{ vars.SAM_BUCKET }}
+        run: |
+          missing=0
+          for v in ADMIN_TOKEN AWS_ROLE_ARN CFN_ROLE_ARN SAM_BUCKET; do
+            [ -n "${!v}" ] || { echo "::error::Falta configurar $v (veja o topo de .github/workflows/deploy.yml)"; missing=1; }
+          done
+          exit $missing
+
+      - uses: actions/checkout@v7
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 22
+
+      - uses: aws-actions/setup-sam@v3
+        with:
+          use-installer: true
+
+      # Mostra o "sub" do token OIDC (não é segredo). Se a AWS recusar a role, compare com o trust do ci/bootstrap.yaml.
+      - name: Identidade OIDC
+        run: |
+          tok=$(curl -sS -H "Authorization: Bearer $ACTIONS_ID_TOKEN_REQUEST_TOKEN" "$ACTIONS_ID_TOKEN_REQUEST_URL&audience=sts.amazonaws.com" | jq -r .value)
+          p=$(cut -d. -f2 <<<"$tok" | tr '_-' '/+'); while [ $(( ${#p} % 4 )) -ne 0 ]; do p="$p="; done
+          echo "sub: $(base64 -d <<<"$p" | jq -r .sub)" | tee -a "$GITHUB_STEP_SUMMARY"
+
+      - uses: aws-actions/configure-aws-credentials@v6
+        with:
+          role-to-assume: ${{ vars.AWS_ROLE_ARN }}
+          role-session-name: enoque-dev-links-${{ github.run_id }}
+          aws-region: ${{ env.AWS_REGION }}
+
+      - name: Build, deploy e publicação do site
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+          CFN_ROLE_ARN: ${{ vars.CFN_ROLE_ARN }}
+          SAM_BUCKET: ${{ vars.SAM_BUCKET }}
+          APP_DOMAIN: ${{ vars.APP_DOMAIN }}
+          APP_CERTIFICATE_ARN: ${{ vars.APP_CERTIFICATE_ARN }}
+          REGION: ${{ env.AWS_REGION }}
+        run: ./infra.sh
+
+      - name: Teste de fumaça na AWS
+        env:
+          ADMIN_TOKEN: ${{ secrets.ADMIN_TOKEN }}
+        run: |
+          out() { aws cloudformation describe-stacks --stack-name "$STACK" --region "$AWS_REGION" \
+            --query "Stacks[0].Outputs[?OutputKey=='$1'].OutputValue" --output text; }
+          SITE="$(out SiteUrl)"; API="$(out AdminApiUrl)"; API="${API%/}"
+          UA="Mozilla/5.0 (smoke-test do deploy; Macintosh)"
+          check() { got="$(curl -s -o /dev/null -w '%{http_code}' -A "$UA" "${@:3}" "$2")"; echo "$2 → $got (esperado $1)"; [[ "$got" =~ ^($1)$ ]]; }
+          check 200 "$SITE/"
+          check 200 "$SITE/admin/"
+          check 301 "$SITE/admin"
+          check 200 "$SITE/data/links.json"
+          check '204|429' "$SITE/api/e?t=c&l=smoke-test"   # 429 = métricas desligadas (concorrência 0)
+          check 401 "$API/ping"
+          check 200 "$API/ping" -H "authorization: Bearer $ADMIN_TOKEN"
+          curl -fs "$SITE/admin/api-config.js" | grep -q 'lambda-url' || { echo "::error::admin/api-config.js sem a URL da API"; exit 1; }
+          echo "### ✅ Publicado em $SITE" >> "$GITHUB_STEP_SUMMARY"

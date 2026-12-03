@@ -1,0 +1,245 @@
+AWSTemplateFormatVersion: "2010-09-09"
+Description: >
+  enoque-dev-links - bootstrap do CI (rodar UMA vez, localmente). Cria o bucket de artefatos do SAM,
+  a role que o GitHub Actions assume via OIDC e a role que o CloudFormation usa para criar a stack.
+  O GitHub só consegue: pedir mudanças à stack, enviar artefatos, publicar o site e invalidar o cache.
+  Quem cria IAM, Lambda, CloudFront etc. é o CloudFormation, com a role de execução, limitada à stack.
+
+Parameters:
+  # O token OIDC do repositório é customizado para identificar o repo pelo ID numérico (não muda se o repositório for
+  # renomeado ou transferido). Sem essa customização no GitHub, o sub continua "repo:dono/nome:..." e a role recusa.
+  # Ver README → Deploy pelo GitHub Actions.
+  GitHubRepositoryId:
+    Type: String
+    AllowedPattern: "^[0-9]+$"
+    Description: ID numérico do repositório (gh api repos/DONO/NOME --jq .id)
+  Branch:
+    Type: String
+    Default: main
+    Description: Única branch que pode fazer deploy
+  StackName:
+    Type: String
+    Default: enoque-dev-links
+    AllowedPattern: "^[a-z][a-z0-9-]{1,30}$"
+    Description: Nome da stack da aplicação (minúsculo, igual ao STACK do infra.sh)
+  OidcProviderArn:
+    Type: String
+    Default: ""
+    Description: ARN do provedor OIDC token.actions.githubusercontent.com se já existir na conta (vazio = criar)
+
+Conditions:
+  CreateOidc: !Equals [!Ref OidcProviderArn, ""]
+
+Resources:
+  GitHubOidcProvider:
+    Type: AWS::IAM::OIDCProvider
+    Condition: CreateOidc
+    Properties:
+      Url: https://token.actions.githubusercontent.com
+      ClientIdList: [sts.amazonaws.com]
+
+  ArtifactsBucket:
+    Type: AWS::S3::Bucket
+    Properties:
+      PublicAccessBlockConfiguration:
+        BlockPublicAcls: true
+        BlockPublicPolicy: true
+        IgnorePublicAcls: true
+        RestrictPublicBuckets: true
+      OwnershipControls:
+        Rules: [{ ObjectOwnership: BucketOwnerEnforced }]
+      BucketEncryption:
+        ServerSideEncryptionConfiguration:
+          - ServerSideEncryptionByDefault: { SSEAlgorithm: AES256 }
+      LifecycleConfiguration:
+        Rules:
+          - Id: limpar-artefatos
+            Status: Enabled
+            ExpirationInDays: 30 # cada deploy envia o código de novo; artefatos antigos não servem
+
+  ArtifactsBucketPolicy:
+    Type: AWS::S3::BucketPolicy
+    Properties:
+      Bucket: !Ref ArtifactsBucket
+      PolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Sid: SomenteHttps
+            Effect: Deny
+            Principal: "*"
+            Action: s3:*
+            Resource: [!GetAtt ArtifactsBucket.Arn, !Sub "${ArtifactsBucket.Arn}/*"]
+            Condition: { Bool: { aws:SecureTransport: "false" } }
+
+  # ---------- Role usada pelo CloudFormation para criar/alterar a stack da aplicação ----------
+  CloudFormationExecutionRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: !Sub "Usada pelo CloudFormation para gerenciar a stack ${StackName}"
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal: { Service: cloudformation.amazonaws.com }
+            Action: sts:AssumeRole
+            Condition: { StringEquals: { aws:SourceAccount: !Ref AWS::AccountId } }
+      Policies:
+        - PolicyName: gerenciar-stack
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: BucketDoSite
+                Effect: Allow
+                Action: s3:*
+                Resource:
+                  - !Sub "arn:aws:s3:::${StackName}-sitebucket-*"
+                  - !Sub "arn:aws:s3:::${StackName}-sitebucket-*/*"
+              - Sid: LerCodigoDasLambdas
+                Effect: Allow
+                Action: s3:GetObject
+                Resource: !Sub "${ArtifactsBucket.Arn}/*"
+              - Sid: Lambdas
+                Effect: Allow
+                Action: lambda:*
+                Resource: !Sub "arn:aws:lambda:${AWS::Region}:${AWS::AccountId}:function:${StackName}-*"
+              - Sid: RolesDasLambdas
+                Effect: Allow
+                Action:
+                  - iam:CreateRole
+                  - iam:DeleteRole
+                  - iam:GetRole
+                  - iam:UpdateRole
+                  - iam:UpdateAssumeRolePolicy
+                  - iam:TagRole
+                  - iam:UntagRole
+                  - iam:ListRoleTags
+                  - iam:PutRolePolicy
+                  - iam:GetRolePolicy
+                  - iam:DeleteRolePolicy
+                  - iam:ListRolePolicies
+                  - iam:AttachRolePolicy
+                  - iam:DetachRolePolicy
+                  - iam:ListAttachedRolePolicies
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/${StackName}-*"
+              - Sid: PassarRoleSoParaLambda
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !Sub "arn:aws:iam::${AWS::AccountId}:role/${StackName}-*"
+                Condition: { StringEquals: { iam:PassedToService: lambda.amazonaws.com } }
+              - Sid: Tabela
+                Effect: Allow
+                Action: dynamodb:*
+                Resource: !Sub "arn:aws:dynamodb:${AWS::Region}:${AWS::AccountId}:table/${StackName}-*"
+              - Sid: LogGroups
+                Effect: Allow
+                Action: logs:*
+                Resource:
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${StackName}-*"
+                  - !Sub "arn:aws:logs:${AWS::Region}:${AWS::AccountId}:log-group:/aws/lambda/${StackName}-*:*"
+              - Sid: LogGroupsListar
+                Effect: Allow
+                Action: logs:DescribeLogGroups
+                Resource: "*"
+              # Distribuição, OAC e políticas do CloudFront têm IDs aleatórios: não dá para limitar por nome.
+              - Sid: CloudFront
+                Effect: Allow
+                Action: cloudfront:*
+                Resource: "*"
+              - Sid: CertificadoDoDominio
+                Effect: Allow
+                Action: [acm:DescribeCertificate, acm:ListCertificates]
+                Resource: "*"
+
+  # ---------- Role assumida pelo GitHub Actions ----------
+  GitHubDeployRole:
+    Type: AWS::IAM::Role
+    Properties:
+      Description: !Sub "Deploy da stack ${StackName} pelo repositorio ${GitHubRepositoryId} (branch ${Branch}) via GitHub Actions"
+      MaxSessionDuration: 3600
+      AssumeRolePolicyDocument:
+        Version: "2012-10-17"
+        Statement:
+          - Effect: Allow
+            Principal:
+              Federated: !If [CreateOidc, !Ref GitHubOidcProvider, !Ref OidcProviderArn]
+            Action: sts:AssumeRoleWithWebIdentity
+            Condition:
+              StringEquals:
+                token.actions.githubusercontent.com:aud: sts.amazonaws.com
+              # sub customizado (include_claim_keys = repository_id, ref). O ID é único em todo o GitHub.
+              # Repos novos (desde 07/2026) têm "immutable subject": o GitHub pode prefixar com "repo:dono@id/nome@id".
+              # O curinga só cobre esse prefixo: o final exige este ID e esta branch, e refs do git não aceitam ":".
+              StringLike:
+                token.actions.githubusercontent.com:sub:
+                  - !Sub "repository_id:${GitHubRepositoryId}:ref:refs/heads/${Branch}"
+                  - !Sub "repo:*@${GitHubRepositoryId}:repository_id:${GitHubRepositoryId}:ref:refs/heads/${Branch}"
+      Policies:
+        - PolicyName: deploy
+          PolicyDocument:
+            Version: "2012-10-17"
+            Statement:
+              - Sid: Stack
+                Effect: Allow
+                Action:
+                  - cloudformation:CreateChangeSet
+                  - cloudformation:DescribeChangeSet
+                  - cloudformation:ExecuteChangeSet
+                  - cloudformation:DeleteChangeSet
+                  - cloudformation:DescribeStacks
+                  - cloudformation:DescribeStackEvents
+                  - cloudformation:DescribeStackResources
+                  - cloudformation:ListStackResources
+                  - cloudformation:GetTemplate
+                Resource:
+                  - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:stack/${StackName}/*"
+                  - !Sub "arn:aws:cloudformation:${AWS::Region}:${AWS::AccountId}:changeSet/*/*"
+              - Sid: TransformDoSam
+                Effect: Allow
+                Action: cloudformation:CreateChangeSet
+                Resource: !Sub "arn:aws:cloudformation:${AWS::Region}:aws:transform/Serverless-2016-10-31"
+              - Sid: StackLeitura
+                Effect: Allow
+                Action: [cloudformation:GetTemplateSummary, cloudformation:ValidateTemplate]
+                Resource: "*"
+              - Sid: UsarRoleDeExecucao
+                Effect: Allow
+                Action: iam:PassRole
+                Resource: !GetAtt CloudFormationExecutionRole.Arn
+                Condition: { StringEquals: { iam:PassedToService: cloudformation.amazonaws.com } }
+              - Sid: Artefatos
+                Effect: Allow
+                Action: [s3:PutObject, s3:GetObject, s3:ListBucket, s3:GetBucketLocation]
+                Resource: [!GetAtt ArtifactsBucket.Arn, !Sub "${ArtifactsBucket.Arn}/*"]
+              - Sid: PublicarSite
+                Effect: Allow
+                Action: [s3:ListBucket, s3:GetObject, s3:PutObject, s3:DeleteObject]
+                Resource:
+                  - !Sub "arn:aws:s3:::${StackName}-sitebucket-*"
+                  - !Sub "arn:aws:s3:::${StackName}-sitebucket-*/*"
+              # O admin é a fonte da verdade: o CI nunca apaga dados nem fotos
+              # (só envia data/links.json no 1º deploy, e o publish-site.sh confere antes)
+              - Sid: ProtegerDados
+                Effect: Deny
+                Action: [s3:DeleteObject, s3:DeleteObjectVersion]
+                Resource:
+                  - !Sub "arn:aws:s3:::${StackName}-sitebucket-*/data/*"
+                  - !Sub "arn:aws:s3:::${StackName}-sitebucket-*/avatars/*"
+              - Sid: ProtegerFotos
+                Effect: Deny
+                Action: s3:PutObject
+                Resource: !Sub "arn:aws:s3:::${StackName}-sitebucket-*/avatars/*"
+              - Sid: InvalidarCache
+                Effect: Allow
+                Action: cloudfront:CreateInvalidation
+                Resource: !Sub "arn:aws:cloudfront::${AWS::AccountId}:distribution/*"
+
+Outputs:
+  AwsRoleArn:
+    Description: Variável AWS_ROLE_ARN do GitHub
+    Value: !GetAtt GitHubDeployRole.Arn
+  CfnRoleArn:
+    Description: Variável CFN_ROLE_ARN do GitHub
+    Value: !GetAtt CloudFormationExecutionRole.Arn
+  SamBucket:
+    Description: Variável SAM_BUCKET do GitHub
+    Value: !Ref ArtifactsBucket

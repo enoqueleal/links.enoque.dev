@@ -1,0 +1,7 @@
+{
+  "name": "enoque-dev-links-track",
+  "version": "3.0.0",
+  "private": true,
+  "type": "module",
+  "description": "Coleta de métricas da página de links. Usa o AWS SDK v3 já incluso no runtime nodejs22.x."
+}

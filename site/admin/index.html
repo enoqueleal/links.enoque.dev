@@ -1,0 +1,581 @@
+<!DOCTYPE html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1" />
+  <meta name="robots" content="noindex, nofollow" />
+  <title>Admin | Links</title>
+  <style>
+    :root {
+      --bg: #0f0f14; --panel: #17171f; --field: #1f1f29; --border: #2c2c3a;
+      --text: #f1f1f6; --muted: #9a9aab; --accent: #ff9900; --danger: #ff5a5a; --ok: #3ccf7e;
+    }
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body { background: var(--bg); color: var(--text); font: 15px/1.4 system-ui, -apple-system, "Segoe UI", Roboto, sans-serif; }
+    header {
+      position: sticky; top: 0; z-index: 5; display: flex; align-items: center; gap: 12px;
+      padding: 12px 20px; background: rgba(15,15,20,.92); backdrop-filter: blur(8px); border-bottom: 1px solid var(--border);
+    }
+    header h1 { font-size: 1rem; flex: 1; }
+    header a { color: var(--muted); font-size: .85rem; }
+    button {
+      font: inherit; cursor: pointer; border-radius: 10px; border: 1px solid var(--border);
+      background: var(--field); color: var(--text); padding: 8px 14px;
+    }
+    button:hover { border-color: var(--accent); }
+    button.primary { background: var(--accent); border-color: var(--accent); color: #111; font-weight: 700; }
+    button.primary:disabled { opacity: .6; cursor: wait; }
+    button.icon-btn { padding: 6px 9px; line-height: 1; }
+    button.danger:hover { border-color: var(--danger); color: var(--danger); }
+    .layout { display: grid; grid-template-columns: minmax(0, 1fr) 400px; gap: 24px; max-width: 1200px; margin: 0 auto; padding: 24px 20px 80px; }
+    section { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 18px; margin-bottom: 18px; }
+    section h2 { font-size: .8rem; text-transform: uppercase; letter-spacing: .06em; color: var(--muted); margin-bottom: 14px; display: flex; justify-content: space-between; align-items: center; }
+    label { display: block; font-size: .8rem; color: var(--muted); margin-bottom: 4px; }
+    input[type=text], input[type=url], input[type=password], textarea, select {
+      width: 100%; font: inherit; color: var(--text); background: var(--field);
+      border: 1px solid var(--border); border-radius: 8px; padding: 9px 11px;
+    }
+    input:focus, textarea:focus, select:focus { outline: 2px solid var(--accent); outline-offset: -1px; }
+    textarea { resize: vertical; min-height: 64px; }
+    input[type=color] { width: 48px; height: 38px; border: 1px solid var(--border); border-radius: 8px; background: var(--field); padding: 3px; }
+    .grid2 { display: grid; grid-template-columns: 1fr 1fr; gap: 12px; }
+    .field { margin-bottom: 12px; }
+    .row { display: flex; gap: 8px; align-items: center; }
+    .avatar-row { display: flex; gap: 14px; align-items: center; }
+    .avatar-row img { width: 64px; height: 64px; border-radius: 50%; object-fit: cover; background: var(--field); border: 2px solid var(--accent); }
+    .item { border: 1px solid var(--border); border-radius: 12px; padding: 12px; margin-bottom: 10px; background: #1a1a23; }
+    .item-top { display: grid; grid-template-columns: 40px 130px 1fr auto; gap: 8px; align-items: center; margin-bottom: 8px; }
+    .item-icon { width: 40px; height: 38px; display: grid; place-items: center; border-radius: 8px; background: var(--field); font-size: 1.1rem; }
+    .item-icon svg { width: 20px; height: 20px; }
+    .item-actions { display: flex; gap: 4px; }
+    .item-bottom { display: grid; grid-template-columns: 1fr auto; gap: 8px; align-items: center; }
+    .emoji-input { display: none; }
+    .item.custom-icon .emoji-input { display: block; }
+    .check { display: flex; gap: 6px; align-items: center; font-size: .85rem; color: var(--muted); white-space: nowrap; }
+    .preview-col { position: sticky; top: 76px; align-self: start; }
+    .phone { border: 10px solid #000; border-radius: 36px; overflow: hidden; height: min(780px, calc(100vh - 110px)); background: #000; box-shadow: 0 10px 40px rgba(0,0,0,.5); }
+    .phone iframe { width: 100%; height: 100%; border: 0; display: block; }
+    .status { font-size: .85rem; color: var(--muted); }
+    .status.ok { color: var(--ok); } .status.err { color: var(--danger); }
+    #login { max-width: 380px; margin: 14vh auto; padding: 0 20px; }
+    #login section { padding: 24px; }
+    #login p { color: var(--muted); font-size: .85rem; margin-bottom: 14px; }
+    [hidden] { display: none !important; }
+    .views { display: flex; gap: 4px; background: var(--field); border: 1px solid var(--border); border-radius: 10px; padding: 3px; }
+    .views button { border: 0; background: transparent; padding: 6px 12px; border-radius: 7px; color: var(--muted); }
+    .views button.active { background: var(--panel); color: var(--text); }
+    .toggle { display: flex; gap: 10px; align-items: flex-start; padding: 12px; border: 1px solid var(--border); border-radius: 10px; background: var(--field); }
+    .toggle input { width: 18px; height: 18px; margin-top: 2px; accent-color: var(--accent); }
+    .toggle strong { display: block; font-size: .9rem; }
+    .toggle span { color: var(--muted); font-size: .8rem; }
+
+    /* ---------- Métricas ---------- */
+    .viz-root { --s1: #338ced; --s2: #e76624; --grid: #2c2c3a; }
+    #metrics { max-width: 1200px; margin: 0 auto; padding: 24px 20px 80px; }
+    .m-bar { display: flex; flex-wrap: wrap; gap: 10px; align-items: center; margin-bottom: 18px; }
+    .m-bar select { width: auto; }
+    .badge { font-size: .8rem; padding: 4px 10px; border-radius: 999px; border: 1px solid var(--border); color: var(--muted); }
+    .badge.on::before { content: "●"; color: var(--ok); margin-right: 6px; }
+    .badge.off::before { content: "■"; color: var(--danger); margin-right: 6px; }
+    .kpis { display: grid; grid-template-columns: repeat(5, minmax(0,1fr)); gap: 12px; margin-bottom: 18px; }
+    .kpi { background: var(--panel); border: 1px solid var(--border); border-radius: 14px; padding: 14px 16px; }
+    .kpi .k { font-size: .75rem; color: var(--muted); text-transform: uppercase; letter-spacing: .05em; }
+    .kpi .v { font-size: 1.7rem; font-weight: 700; margin-top: 4px; font-variant-numeric: tabular-nums; }
+    .chart-wrap { position: relative; }
+    .legend { display: flex; gap: 16px; font-size: .85rem; color: var(--muted); margin-bottom: 8px; }
+    .legend i { display: inline-block; width: 14px; height: 3px; border-radius: 2px; vertical-align: middle; margin-right: 6px; }
+    .chart-wrap svg { display: block; width: 100%; height: 240px; }
+    .chart-wrap svg text { fill: var(--muted); font-size: 11px; font-variant-numeric: tabular-nums; }
+    .tip { position: absolute; pointer-events: none; background: #000; border: 1px solid var(--border); border-radius: 8px; padding: 8px 10px; font-size: .8rem; white-space: nowrap; transform: translate(-50%, -110%); }
+    .tip b { display: block; margin-bottom: 2px; }
+    .tip i { display: inline-block; width: 8px; height: 8px; border-radius: 50%; margin-right: 6px; }
+    .m-grid { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+    .m-grid section { margin-bottom: 0; }
+    table.rank { width: 100%; border-collapse: collapse; font-size: .88rem; }
+    table.rank th { text-align: right; color: var(--muted); font-weight: 500; font-size: .75rem; padding: 0 0 8px 10px; }
+    table.rank th:first-child { text-align: left; padding-left: 0; }
+    table.rank td { padding: 7px 0 7px 10px; text-align: right; font-variant-numeric: tabular-nums; border-top: 1px solid var(--border); }
+    table.rank td:first-child { text-align: left; padding-left: 0; width: 100%; }
+    .rank .name { display: block; overflow: hidden; text-overflow: ellipsis; white-space: nowrap; max-width: 380px; }
+    .rank .bar { height: 4px; border-radius: 0 2px 2px 0; background: var(--s1); margin-top: 4px; min-width: 2px; }
+    .empty { color: var(--muted); font-size: .9rem; padding: 6px 0; }
+    .note { color: var(--muted); font-size: .8rem; margin-top: 10px; }
+    @media (max-width: 900px) {
+      .kpis { grid-template-columns: repeat(2, minmax(0,1fr)); }
+      .kpis .kpi:first-child { grid-column: 1 / -1; }
+      .m-grid { grid-template-columns: 1fr; }
+      #metrics { padding: 16px 12px 80px; }
+      .rank .name { max-width: 150px; }
+      table.rank { font-size: .82rem; }
+      table.rank td, table.rank th { padding-left: 8px; }
+    }
+    .tabs { display: none; }
+
+    @media (max-width: 900px) {
+      .layout { grid-template-columns: 1fr; padding: 16px 12px 90px; }
+      .preview-col { position: static; display: none; }
+      .preview-col.show { display: block; }
+      .editor-col.hide { display: none; }
+      .tabs { display: flex; gap: 8px; }
+      .item-top { grid-template-columns: 40px 1fr auto; }
+      .item-top select { grid-column: 2; }
+      .item-top .item-actions { grid-column: 3; grid-row: 1; }
+      .item-top .emoji-input { grid-column: 1 / -1; }
+      .grid2 { grid-template-columns: 1fr; }
+      header { padding: 10px 12px; flex-wrap: wrap; }
+      #save-status { order: 10; width: 100%; text-align: right; }
+      #save-status:empty { display: none; }
+      .phone { height: 70vh; border-width: 6px; border-radius: 24px; }
+    }
+  </style>
+</head>
+<body>
+  <!-- Login -->
+  <div id="login">
+    <section>
+      <h2>Painel da página de links</h2>
+      <p>Digite seu token de administrador. Ele fica salvo só nesta aba do navegador.</p>
+      <form id="login-form">
+        <div class="field"><input type="password" id="token" placeholder="Token" autocomplete="current-password" required /></div>
+        <div class="row"><button class="primary" type="submit">Entrar</button><span class="status" id="login-status"></span></div>
+      </form>
+    </section>
+  </div>
+
+  <!-- Editor -->
+  <div id="app" hidden>
+    <header>
+      <h1>Admin</h1>
+      <nav class="views" aria-label="Seções">
+        <button type="button" id="view-editor" class="active">Editor</button>
+        <button type="button" id="view-metrics">Métricas</button>
+      </nav>
+      <div class="tabs"><button id="tab-preview" type="button">Prévia</button></div>
+      <a href="../" target="_blank" rel="noopener">Ver página ↗</a>
+      <span class="status" id="save-status"></span>
+      <button class="primary" id="save" type="button">Publicar</button>
+    </header>
+
+    <div class="layout">
+      <div class="editor-col" id="editor-col">
+        <section>
+          <h2>Perfil</h2>
+          <div class="field avatar-row">
+            <img id="avatar-img" alt="" />
+            <div style="flex:1">
+              <label for="avatar">Foto (URL https:// ou envie uma imagem)</label>
+              <div class="row">
+                <input type="text" id="avatar" data-k="avatar" />
+                <button type="button" id="avatar-btn">Enviar</button>
+                <input type="file" id="avatar-file" accept="image/jpeg,image/png,image/webp" hidden />
+              </div>
+            </div>
+          </div>
+          <div class="field"><label for="name">Nome</label><input type="text" id="name" data-k="name" maxlength="80" /></div>
+          <div class="field"><label for="bio">Bio</label><textarea id="bio" data-k="bio" maxlength="300"></textarea></div>
+        </section>
+
+        <section>
+          <h2>Aparência e métricas</h2>
+          <div class="grid2">
+            <div class="field"><label for="theme">Tema</label>
+              <select id="theme" data-k="theme"><option value="dark">Escuro</option><option value="light">Claro</option></select></div>
+            <div class="field"><label for="accent">Cor de destaque</label>
+              <div class="row"><input type="color" id="accent-picker" /><input type="text" id="accent" data-k="accent" maxlength="7" /></div></div>
+          </div>
+          <div class="field"><label for="ga">Google Analytics 4 (Measurement ID)</label><input type="text" id="ga" data-k="gaMeasurementId" placeholder="G-XXXXXXX" /></div>
+          <label class="toggle" for="metrics-enabled">
+            <input type="checkbox" id="metrics-enabled" />
+            <div><strong>Coletar métricas próprias</strong>
+              <span>Cada visita e clique chama uma Lambda. Desligado, a página para de enviar e a Lambda de coleta fica bloqueada (sem custo de execução). Vale ao clicar em Publicar.</span></div>
+          </label>
+        </section>
+
+        <section>
+          <h2>Links <button type="button" id="add-link">+ Adicionar link</button></h2>
+          <div id="links"></div>
+        </section>
+
+        <section>
+          <h2>Ícones de redes (rodapé) <button type="button" id="add-social">+ Adicionar</button></h2>
+          <div id="socials"></div>
+        </section>
+
+        <div class="row"><button type="button" id="logout">Sair</button></div>
+      </div>
+
+      <div class="preview-col" id="preview-col">
+        <div class="phone"><iframe id="preview" title="Prévia" src="../index.html?preview"></iframe></div>
+      </div>
+    </div>
+
+    <div id="metrics" class="viz-root" hidden>
+      <div class="m-bar">
+        <select id="m-days" aria-label="Período">
+          <option value="7">Últimos 7 dias</option>
+          <option value="30" selected>Últimos 30 dias</option>
+          <option value="90">Últimos 90 dias</option>
+          <option value="365">Últimos 12 meses</option>
+          <option value="0">Todo o período</option>
+        </select>
+        <button type="button" id="m-refresh">Atualizar</button>
+        <span class="badge" id="m-badge"></span>
+        <span class="status" id="m-status"></span>
+      </div>
+      <div class="kpis" id="m-kpis"></div>
+      <section>
+        <h2>Visualizações e cliques por dia</h2>
+        <div class="legend"><span><i style="background:var(--s1)"></i>Visualizações</span><span><i style="background:var(--s2)"></i>Cliques</span></div>
+        <div class="chart-wrap" id="m-chart"></div>
+      </section>
+      <section>
+        <h2>Cliques por link</h2>
+        <div id="m-links"></div>
+      </section>
+      <div class="m-grid">
+        <section><h2>Origem do tráfego</h2><div id="m-sources"></div></section>
+        <section><h2>Países</h2><div id="m-countries"></div></section>
+        <section><h2>Dispositivos</h2><div id="m-devices"></div></section>
+        <section><h2>Sistemas</h2><div id="m-os"></div></section>
+      </div>
+      <p class="note">Horário de Brasília. Visitantes únicos são contados por dia, sem cookies (hash de IP + navegador que muda diariamente). Robôs e prévias de redes sociais são ignorados.</p>
+    </div>
+  </div>
+
+  <script src="../assets/icons.js"></script>
+  <script src="api-config.js"></script>
+  <script>
+    (function () {
+      const API = (window.ADMIN_API_URL || "").replace(/\/+$/, "");
+      const ICONS = window.LINK_ICONS || {};
+      const ICON_NAMES = { youtube: "YouTube", instagram: "Instagram", tiktok: "TikTok", linkedin: "LinkedIn", x: "X", devto: "dev.to", github: "GitHub", web: "Site", alura: "Educação", email: "E-mail", whatsapp: "WhatsApp" };
+      const $ = (id) => document.getElementById(id);
+      const el = (tag, props = {}, text) => { const e = Object.assign(document.createElement(tag), props); if (text != null) e.textContent = text; return e; };
+      const store = {
+        get: (k) => { try { return sessionStorage.getItem(k); } catch { return null; } },
+        set: (k, v) => { try { sessionStorage.setItem(k, v); } catch {} },
+        del: (k) => { try { sessionStorage.removeItem(k); } catch {} },
+      };
+
+      let token = store.get("adminToken");
+      let data = null;
+      let dirty = false;
+
+      async function api(path, method = "GET", body) {
+        if (!API) throw new Error("ADMIN_API_URL não configurada (admin/api-config.js)");
+        const r = await fetch(API + path, {
+          method,
+          headers: { authorization: "Bearer " + token, ...(body ? { "content-type": "application/json" } : {}) },
+          body: body ? JSON.stringify(body) : undefined,
+        });
+        const j = await r.json().catch(() => ({}));
+        if (!r.ok) { const e = new Error(j.error || `Erro ${r.status}`); e.status = r.status; throw e; }
+        return j;
+      }
+
+      function setStatus(id, msg, kind = "") { const s = $(id); s.textContent = msg; s.className = "status " + kind; }
+
+      // ---------- Login ----------
+      $("login-form").addEventListener("submit", async (e) => {
+        e.preventDefault();
+        token = $("token").value.trim();
+        setStatus("login-status", "Verificando…");
+        try { await api("/ping"); store.set("adminToken", token); start(); }
+        catch (err) { setStatus("login-status", err.status === 401 ? "Token inválido" : err.message, "err"); }
+      });
+      $("logout").addEventListener("click", () => { store.del("adminToken"); location.reload(); });
+
+      async function start() {
+        $("login").hidden = true; $("app").hidden = false;
+        try {
+          const r = await fetch("../data/links.json", { cache: "no-store" });
+          data = r.ok ? await r.json() : null;
+        } catch { data = null; }
+        data = data || { name: "", bio: "", avatar: "", theme: "dark", accent: "#ff9900", gaMeasurementId: "", links: [], socials: [] };
+        data.links = data.links || []; data.socials = data.socials || [];
+        fillProfile(); renderLists(); pushPreview();
+      }
+
+      // ---------- Perfil ----------
+      function fillProfile() {
+        document.querySelectorAll("[data-k]").forEach((inp) => { inp.value = data[inp.dataset.k] || ""; });
+        $("theme").value = data.theme === "light" ? "light" : "dark";
+        $("accent-picker").value = /^#[0-9a-f]{6}$/i.test(data.accent) ? data.accent : "#ff9900";
+        $("metrics-enabled").checked = data.metricsEnabled === true;
+        updateAvatar();
+      }
+      document.querySelectorAll("[data-k]").forEach((inp) => inp.addEventListener("input", () => {
+        data[inp.dataset.k] = inp.value;
+        if (inp.id === "accent" && /^#[0-9a-f]{6}$/i.test(inp.value)) $("accent-picker").value = inp.value;
+        if (inp.id === "avatar") updateAvatar();
+        changed();
+      }));
+      $("metrics-enabled").addEventListener("change", (e) => { data.metricsEnabled = e.target.checked; changed(); });
+      $("accent-picker").addEventListener("input", (e) => { data.accent = e.target.value; $("accent").value = e.target.value; changed(); });
+      $("avatar-img").onerror = function () { this.removeAttribute("src"); };
+      function updateAvatar() { const img = $("avatar-img"); if (data.avatar) img.src = /^(avatars|assets)\//.test(data.avatar) ? "../" + data.avatar : data.avatar; else img.removeAttribute("src"); }
+
+      // Envio de foto: redimensiona para 400x400 no navegador antes de enviar
+      $("avatar-btn").addEventListener("click", () => $("avatar-file").click());
+      $("avatar-file").addEventListener("change", async (e) => {
+        const file = e.target.files[0]; if (!file) return;
+        setStatus("save-status", "Enviando foto…");
+        try {
+          const bmp = await createImageBitmap(file);
+          const side = Math.min(bmp.width, bmp.height), size = Math.min(400, side);
+          const cv = el("canvas", { width: size, height: size });
+          cv.getContext("2d").drawImage(bmp, (bmp.width - side) / 2, (bmp.height - side) / 2, side, side, 0, 0, size, size);
+          const b64 = cv.toDataURL("image/jpeg", 0.88).split(",")[1];
+          const res = await api("/avatar", "POST", { data: b64 });
+          data.avatar = res.path; $("avatar").value = res.path; updateAvatar(); changed();
+          setStatus("save-status", "Foto enviada. Clique em Publicar.", "ok");
+        } catch (err) { setStatus("save-status", "Falha ao enviar foto: " + err.message, "err"); }
+        e.target.value = "";
+      });
+
+      // ---------- Listas (links e redes) ----------
+      const LISTS = {
+        links: { titleKey: "title", titlePh: "Título do botão", featured: true },
+        socials: { titleKey: "label", titlePh: "Nome (ex.: Instagram)", featured: false },
+      };
+
+      function renderLists() { renderList("links"); renderList("socials"); }
+
+      function renderList(kind) {
+        const cfg = LISTS[kind], box = $(kind), arr = data[kind];
+        box.replaceChildren();
+        if (!arr.length) box.append(el("p", { className: "status" }, "Nenhum item ainda."));
+        arr.forEach((item, i) => {
+          const isCustom = !!item.icon && !ICONS[item.icon];
+          const wrap = el("div", { className: "item" + (isCustom ? " custom-icon" : "") });
+
+          const preview = el("div", { className: "item-icon" });
+          const paintIcon = () => { if (ICONS[item.icon]) preview.innerHTML = ICONS[item.icon]; else preview.textContent = item.icon || "·"; };
+          paintIcon();
+
+          const sel = el("select", { ariaLabel: "Ícone" });
+          Object.keys(ICONS).forEach((k) => sel.append(el("option", { value: k }, ICON_NAMES[k] || k)));
+          sel.append(el("option", { value: "__custom" }, "Emoji / texto"));
+          sel.value = isCustom ? "__custom" : (item.icon || "web");
+          if (!item.icon) item.icon = sel.value;
+
+          const emoji = el("input", { type: "text", className: "emoji-input", placeholder: "Emoji (ex.: 🎙️)", maxLength: 20, value: isCustom ? item.icon : "" });
+          sel.addEventListener("change", () => {
+            const custom = sel.value === "__custom";
+            wrap.classList.toggle("custom-icon", custom);
+            item.icon = custom ? (emoji.value || "🔗") : sel.value;
+            if (custom && !emoji.value) emoji.value = item.icon;
+            paintIcon(); changed();
+          });
+          emoji.addEventListener("input", () => { item.icon = emoji.value; paintIcon(); changed(); });
+
+          const actions = el("div", { className: "item-actions" });
+          const btn = (txt, label, fn, cls = "") => { const b = el("button", { type: "button", className: "icon-btn " + cls, title: label, ariaLabel: label }, txt); b.addEventListener("click", fn); return b; };
+          actions.append(
+            btn("↑", "Subir", () => move(kind, i, -1)),
+            btn("↓", "Descer", () => move(kind, i, 1)),
+            btn("✕", "Remover", () => { if (confirm("Remover este item?")) { arr.splice(i, 1); renderList(kind); changed(); } }, "danger"),
+          );
+
+          const title = el("input", { type: "text", placeholder: cfg.titlePh, value: item[cfg.titleKey] || "", ariaLabel: "Título" });
+          title.addEventListener("input", () => { item[cfg.titleKey] = title.value; changed(); });
+
+          const top = el("div", { className: "item-top" });
+          top.append(preview, sel, title, actions, emoji);
+
+          const url = el("input", { type: "url", placeholder: "https://…", value: item.url || "", ariaLabel: "URL" });
+          url.addEventListener("input", () => { item.url = url.value; changed(); });
+          const bottom = el("div", { className: "item-bottom" });
+          bottom.append(url);
+          if (cfg.featured) {
+            const lab = el("label", { className: "check" });
+            const cb = el("input", { type: "checkbox", checked: !!item.featured });
+            cb.addEventListener("change", () => { item.featured = cb.checked; changed(); });
+            lab.append(cb, document.createTextNode("Destaque"));
+            bottom.append(lab);
+          }
+          wrap.append(top, bottom);
+          box.append(wrap);
+        });
+      }
+
+      function move(kind, i, d) {
+        const arr = data[kind], j = i + d;
+        if (j < 0 || j >= arr.length) return;
+        [arr[i], arr[j]] = [arr[j], arr[i]];
+        renderList(kind); changed();
+      }
+
+      $("add-link").addEventListener("click", () => { data.links.push({ title: "", url: "", icon: "web", featured: false }); renderList("links"); changed(); });
+      $("add-social").addEventListener("click", () => { data.socials.push({ label: "", url: "", icon: "instagram" }); renderList("socials"); changed(); });
+
+      // ---------- Prévia ao vivo ----------
+      let previewReady = false, previewTimer;
+      window.addEventListener("message", (e) => {
+        if (e.origin === location.origin && e.data && e.data.type === "preview-ready") { previewReady = true; pushPreview(); }
+      });
+      function pushPreview() {
+        if (!previewReady || !data) return;
+        const d = JSON.parse(JSON.stringify(data)); // a prévia roda na raiz do site, então "avatars/..." funciona direto
+        $("preview").contentWindow.postMessage({ type: "preview-data", data: d }, location.origin);
+      }
+      function changed() {
+        dirty = true; setStatus("save-status", "Alterações não publicadas");
+        clearTimeout(previewTimer); previewTimer = setTimeout(pushPreview, 150);
+      }
+      window.addEventListener("beforeunload", (e) => { if (dirty) { e.preventDefault(); e.returnValue = ""; } });
+
+      // Abas no celular
+      $("tab-preview").addEventListener("click", () => {
+        const showing = $("preview-col").classList.toggle("show");
+        $("editor-col").classList.toggle("hide", showing);
+        $("tab-preview").textContent = showing ? "Editar" : "Prévia";
+      });
+
+      // ---------- Publicar ----------
+      $("save").addEventListener("click", async () => {
+        const b = $("save"); b.disabled = true; setStatus("save-status", "Publicando…");
+        try {
+          const res = await api("/save", "POST", { data });
+          data = res.data; dirty = false; fillProfile(); renderLists(); pushPreview();
+          if (res.warning) setStatus("save-status", res.warning, "err");
+          else setStatus("save-status", "Publicado ✓ (no ar em até 1 min)", "ok");
+        } catch (err) {
+          if (err.status === 401) { store.del("adminToken"); alert("Sessão expirada. Entre novamente."); location.reload(); return; }
+          setStatus("save-status", err.message, "err");
+        } finally { b.disabled = false; }
+      });
+
+      // ---------- Métricas ----------
+      const fmt = (n) => Number(n || 0).toLocaleString("pt-BR");
+      const pct = (a, b) => (b ? (a / b * 100).toLocaleString("pt-BR", { maximumFractionDigits: 1 }) + "%" : "–");
+      const regionName = (() => { try { const dn = new Intl.DisplayNames(["pt-BR"], { type: "region" }); return (c) => (c === "??" ? "Desconhecido" : dn.of(c) || c); } catch { return (c) => c; } })();
+      const LABELS = { direto: "Direto / desconhecido", mobile: "Celular", desktop: "Computador", tablet: "Tablet" };
+      let lastStats = null;
+
+      function showView(v) {
+        const m = v === "metrics";
+        $("metrics").hidden = !m;
+        document.querySelector(".layout").hidden = m;
+        $("save").hidden = m; document.querySelector(".tabs").style.visibility = m ? "hidden" : "";
+        $("view-metrics").classList.toggle("active", m); $("view-editor").classList.toggle("active", !m);
+        if (m) loadStats();
+      }
+      $("view-editor").addEventListener("click", () => showView("editor"));
+      $("view-metrics").addEventListener("click", () => showView("metrics"));
+      $("m-days").addEventListener("change", loadStats);
+      $("m-refresh").addEventListener("click", loadStats);
+
+      async function loadStats() {
+        setStatus("m-status", "Carregando…");
+        try {
+          lastStats = await api("/stats?days=" + $("m-days").value);
+          renderStats(lastStats); setStatus("m-status", "");
+        } catch (err) { setStatus("m-status", "Erro ao carregar métricas: " + err.message, "err"); }
+      }
+
+      function renderStats(st) {
+        const on = data && data.metricsEnabled === true && st.collectorRunning !== false;
+        const b = $("m-badge");
+        b.className = "badge " + (on ? "on" : "off");
+        b.textContent = on ? "Coleta ligada" : "Coleta desligada";
+
+        const t = st.totals;
+        const kpis = [["Visualizações", fmt(t.views)], ["Visitantes únicos", fmt(t.uniqueViews)], ["Cliques", fmt(t.clicks)], ["Cliques únicos", fmt(t.uniqueClicks)], ["CTR", pct(t.clicks, t.views)]];
+        $("m-kpis").replaceChildren(...kpis.map(([k, v]) => { const d = el("div", { className: "kpi" }); d.append(el("div", { className: "k" }, k), el("div", { className: "v" }, v)); return d; }));
+
+        drawChart(st.daily);
+
+        rankTable("m-links", st.links, [
+          ["Link", (r) => r.title || r.id, true], ["Cliques", (r) => fmt(r.clicks)], ["Únicos", (r) => fmt(r.uniqueClicks)], ["CTR", (r) => pct(r.clicks, t.views)],
+        ], "clicks", (r) => (r.kind === "social" ? " (rodapé)" : ""));
+        const dimCols = (name) => [[name, (r) => LABELS[r.key] || r.key, true], ["Visitas", (r) => fmt(r.views)], ["Cliques", (r) => fmt(r.clicks)]];
+        rankTable("m-sources", st.sources, [...dimCols("Origem"), ["CTR", (r) => pct(r.clicks, r.views)]], "views");
+        rankTable("m-countries", st.countries.map((r) => ({ ...r, key: regionName(r.key) })), [["País", (r) => r.key, true], ["Visitas", (r) => fmt(r.views)]], "views");
+        rankTable("m-devices", st.devices, [["Dispositivo", (r) => LABELS[r.key] || r.key, true], ["Visitas", (r) => fmt(r.views)], ["%", (r) => pct(r.views, t.views)]], "views");
+        rankTable("m-os", st.os, [["Sistema", (r) => r.key, true], ["Visitas", (r) => fmt(r.views)], ["%", (r) => pct(r.views, t.views)]], "views");
+      }
+
+      // Tabela com barra horizontal (uma cor só: é magnitude, não identidade)
+      function rankTable(id, rows, cols, barKey, suffix) {
+        const box = $(id);
+        rows = rows.filter((r) => r[barKey] > 0).slice(0, 15);
+        if (!rows.length) { box.replaceChildren(el("p", { className: "empty" }, "Sem dados no período.")); return; }
+        const max = Math.max(...rows.map((r) => r[barKey]));
+        const table = el("table", { className: "rank" });
+        const hr = el("tr"); cols.forEach(([h]) => hr.append(el("th", {}, h))); table.append(hr);
+        rows.forEach((r) => {
+          const tr = el("tr");
+          cols.forEach(([, f, main]) => {
+            const td = el("td");
+            if (main) {
+              td.append(el("span", { className: "name", title: r.url || "" }, f(r) + (suffix ? suffix(r) : "")));
+              const bar = el("div", { className: "bar" }); bar.style.width = (r[barKey] / max * 100) + "%"; td.append(bar);
+            } else td.textContent = f(r);
+            tr.append(td);
+          });
+          table.append(tr);
+        });
+        box.replaceChildren(table);
+      }
+
+      // Gráfico de linhas (2 séries, um eixo) com cruz + tooltip
+      function drawChart(daily) {
+        const box = $("m-chart");
+        const W = Math.max(320, box.clientWidth || 600), H = 240, P = { l: 40, r: 12, t: 10, b: 26 };
+        const n = daily.length, max = Math.max(1, ...daily.map((d) => Math.max(d.views, d.clicks)));
+        // Marcas só em inteiros "redondos" (1, 2, 5 × 10^n): sem rótulos repetidos como 0, 0, 1, 1
+        const tickStep = (() => { const raw = max / 4; if (raw <= 1) return 1; const p = Math.pow(10, Math.floor(Math.log10(raw))), m = raw / p; return (m <= 1 ? 1 : m <= 2 ? 2 : m <= 5 ? 5 : 10) * p; })();
+        const ticks = Math.ceil(max / tickStep), nice = tickStep * ticks;
+        const x = (i) => P.l + (n <= 1 ? (W - P.l - P.r) / 2 : i * (W - P.l - P.r) / (n - 1));
+        const y = (v) => P.t + (H - P.t - P.b) * (1 - v / nice);
+        const ns = "http://www.w3.org/2000/svg";
+        const svg = document.createElementNS(ns, "svg");
+        svg.setAttribute("viewBox", `0 0 ${W} ${H}`); svg.setAttribute("role", "img");
+        svg.setAttribute("aria-label", "Visualizações e cliques por dia");
+        const mk = (tag, attrs, text) => { const e = document.createElementNS(ns, tag); for (const k in attrs) e.setAttribute(k, attrs[k]); if (text != null) e.textContent = text; svg.append(e); return e; };
+        for (let k = 0; k <= ticks; k++) {
+          const v = tickStep * k, yy = y(v);
+          mk("line", { x1: P.l, x2: W - P.r, y1: yy, y2: yy, stroke: "var(--grid)", "stroke-width": 1 });
+          mk("text", { x: P.l - 6, y: yy + 4, "text-anchor": "end" }, fmt(Math.round(v)));
+        }
+        const step = Math.max(1, Math.ceil(n / Math.floor((W - P.l - P.r) / 70)));
+        daily.forEach((d, i) => { if (i % step === 0 || i === n - 1 && n < 3) mk("text", { x: x(i), y: H - 6, "text-anchor": "middle" }, d.day.slice(8, 10) + "/" + d.day.slice(5, 7)); });
+        const path = (k) => daily.map((d, i) => (i ? "L" : "M") + x(i).toFixed(1) + "," + y(d[k]).toFixed(1)).join("");
+        [["views", "var(--s1)"], ["clicks", "var(--s2)"]].forEach(([k, c]) => {
+          mk("path", { d: path(k), fill: "none", stroke: c, "stroke-width": 2, "stroke-linejoin": "round", "stroke-linecap": "round" });
+          if (n <= 1) daily.forEach((d, i) => mk("circle", { cx: x(i), cy: y(d[k]), r: 4, fill: c }));
+        });
+        const cross = mk("line", { y1: P.t, y2: H - P.b, stroke: "var(--muted)", "stroke-width": 1, "stroke-dasharray": "3 3", visibility: "hidden" });
+        const dots = ["var(--s1)", "var(--s2)"].map((c) => mk("circle", { r: 4, fill: c, stroke: "var(--panel)", "stroke-width": 2, visibility: "hidden" }));
+        const hit = mk("rect", { x: P.l - 10, y: 0, width: W - P.l - P.r + 20, height: H, fill: "transparent" });
+        const tip = el("div", { className: "tip", hidden: true });
+        const move = (ev) => {
+          const r = svg.getBoundingClientRect(), px = (ev.clientX - r.left) * W / r.width;
+          const i = Math.max(0, Math.min(n - 1, Math.round((px - P.l) / ((W - P.l - P.r) / Math.max(1, n - 1)))));
+          const d = daily[i]; if (!d) return;
+          cross.setAttribute("x1", x(i)); cross.setAttribute("x2", x(i)); cross.setAttribute("visibility", "visible");
+          dots[0].setAttribute("cx", x(i)); dots[0].setAttribute("cy", y(d.views));
+          dots[1].setAttribute("cx", x(i)); dots[1].setAttribute("cy", y(d.clicks));
+          dots.forEach((c) => c.setAttribute("visibility", "visible"));
+          tip.replaceChildren();
+          tip.append(el("b", {}, new Date(d.day + "T12:00:00").toLocaleDateString("pt-BR", { weekday: "short", day: "2-digit", month: "short" })));
+          [["var(--s1)", "Visualizações", d.views], ["var(--s2)", "Cliques", d.clicks]].forEach(([c, l, v]) => {
+            const row = el("div"); const dot = el("i"); dot.style.background = c; row.append(dot, document.createTextNode(`${l}: ${fmt(v)}`)); tip.append(row);
+          });
+          tip.hidden = false;
+          const left = x(i) * r.width / W;
+          tip.style.left = Math.max(70, Math.min(r.width - 70, left)) + "px";
+          tip.style.top = Math.min(y(d.views), y(d.clicks)) * r.height / H + "px";
+        };
+        const leave = () => { tip.hidden = true; cross.setAttribute("visibility", "hidden"); dots.forEach((c) => c.setAttribute("visibility", "hidden")); };
+        hit.addEventListener("pointermove", move); hit.addEventListener("pointerdown", move); hit.addEventListener("pointerleave", leave);
+        box.replaceChildren(svg, tip);
+      }
+      let resizeT; window.addEventListener("resize", () => { clearTimeout(resizeT); resizeT = setTimeout(() => { if (lastStats && !$("metrics").hidden) drawChart(lastStats.daily); }, 150); });
+
+      if (token) api("/ping").then(start).catch(() => { store.del("adminToken"); token = null; });
+    })();
+  </script>
+</body>
+</html>
